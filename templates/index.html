@@ -1,0 +1,1786 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard Schneider PM5350 | Power & Quality Monitoring</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ asset_v('css/style.css') }}">
+</head>
+<body>
+<!-- Backdrop Overlay for Mobile Sidebar Drawer -->
+<div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+<div class="app-layout">
+  <!-- Collapsible Sidebar (Drawer on mobile, collapsible on desktop) -->
+  <aside id="appSidebar" class="sidebar">
+    <div class="sidebar-header">
+      <div class="brand">
+        <div class="brand-badge">PM</div>
+        <div class="brand-text">
+          <h2>PM5350</h2>
+          <small>Schneider Electric</small>
+        </div>
+      </div>
+      <button id="sidebarCloseBtn" class="sidebar-close-btn" title="Tutup Menu" aria-label="Tutup Menu">&times;</button>
+    </div>
+
+    <div class="sidebar-profile-box">
+      <div class="profile-avatar">⚡</div>
+      <div class="profile-info">
+        <strong>Power Meter 01</strong>
+        <span id="sidebarPortInfo">192.168.10.2 · Ethernet</span>
+      </div>
+    </div>
+
+    <nav class="nav-links" id="navLinks">
+      <button class="nav-item active" data-tab="tab-overview">
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">Ringkasan Utama</span>
+      </button>
+      <button class="nav-item" data-tab="tab-voltage">
+        <span class="nav-icon">🔌</span>
+        <span class="nav-label">Tegangan (1-Phase & 3-Phase)</span>
+      </button>
+      <button class="nav-item" data-tab="tab-current">
+        <span class="nav-icon">🌊</span>
+        <span class="nav-label">Arus (3-Fasa & 1-Fasa)</span>
+      </button>
+      <button class="nav-item" data-tab="tab-power">
+        <span class="nav-icon">🔥</span>
+        <span class="nav-label">Daya & Energi (P, Q, S)</span>
+      </button>
+      <button class="nav-item" data-tab="tab-energy">
+        <span class="nav-icon">🔋</span>
+        <span class="nav-label">Akumulasi Energi Meter</span>
+      </button>
+      <button class="nav-item" data-tab="tab-vfd">
+        <span class="nav-icon">🎛️</span>
+        <span class="nav-label">Kontrol Inverter &amp; VFD</span>
+      </button>
+      <button class="nav-item" data-tab="tab-harmonics">
+        <span class="nav-icon">🎼</span>
+        <span class="nav-label">THD & Spektrum Harmonisa</span>
+      </button>
+      <button class="nav-item" data-tab="tab-charts">
+        <span class="nav-icon">📈</span>
+        <span class="nav-label">Grafik Tren Real-time</span>
+      </button>
+      <button class="nav-item" data-tab="tab-history">
+        <span class="nav-icon">📋</span>
+        <span class="nav-label">Riwayat & Ekspor Laporan</span>
+      </button>
+      <button class="nav-item" data-tab="tab-esp32">
+        <span class="nav-icon">⚙️</span>
+        <span class="nav-label">Panduan ESP32 & Ethernet</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="com5-pill">
+        <span class="dot-online"></span>
+        <span>Koneksi: <b>Ethernet LAN</b></span>
+      </div>
+      <small class="sys-version">PM5350 SCADA v2.8 • Modbus RTU + W5500</small>
+    </div>
+  </aside>
+
+  <!-- Main Content Area -->
+  <div class="main-content">
+    <header class="app-header">
+      <div class="header-left">
+        <button id="sidebarToggleBtn" class="hamburger-btn" title="Buka Menu Samping" aria-label="Buka Menu">
+          <span class="h-line"></span>
+          <span class="h-line"></span>
+          <span class="h-line"></span>
+        </button>
+        <div class="header-title">
+          <h1>Monitoring Schneider PM5350</h1>
+          <div class="header-sub-row">
+            <span class="header-sub">Sistem Pengukuran Daya</span>
+            <span class="badge-tag teal" id="headerModeBadge">Sumber: Auto-Detect</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <div class="live-status-pill" id="statPill">
+          <span class="status-dot"></span>
+          <span id="statText">Menghubungkan...</span>
+        </div>
+        <div class="clock-display">
+          <span id="clockDate">--</span>
+          <b id="clockTime" class="mono">--:--:--</b>
+        </div>
+      </div>
+    </header>
+
+    <!-- Sub-Navbar Toolbar: Host Input, Mode Selector & Quick Actions -->
+    <div class="toolbar-card">
+      <div class="toolbar-controls">
+        <div class="input-group">
+          <label for="modeSelect">Sumber Daya:</label>
+          <div class="select-wrap">
+            <select id="modeSelect" aria-label="Mode Sumber Listrik">
+              <option value="AUTO" selected>🤖 Auto-Detect</option>
+              <option value="1PH">⚡ 1-Phase (L1+N)</option>
+              <option value="3PH">⚡ 3-Phase (3F+N)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label for="hostInput">Port / IP:</label>
+          <input id="hostInput" type="text" value="COM5" placeholder="COM5 atau 192.168.10.2"
+                 autocomplete="off" aria-label="Port Serial COM atau Alamat IP ESP32"
+                 style="width:160px;padding:8px 10px;border:1px solid rgba(35,52,64,.18);border-radius:10px;background:#fff;color:inherit;font:600 13px 'JetBrains Mono',monospace">
+        </div>
+
+        <div class="btn-group-actions">
+          <button id="btnConnect" class="btn-action-primary">
+            <span id="btnConnectIcon">🔌</span>
+            <span id="btnConnectText">Hubungkan</span>
+          </button>
+          <button id="btnQuickCom" class="btn-action-gold" title="Hubungkan langsung ke USB Serial COM5">
+            ⭐ COM5 (USB)
+          </button>
+          <button id="btnQuickIp" class="btn-action-outline" title="Hubungkan ke W5500 Ethernet LAN (192.168.10.2)">
+            🌐 LAN ESP32
+          </button>
+          <button id="btnQuickVfd" class="btn-action-outline" title="Buka Kontrol & Koneksi VFD Ethernet">
+            🎛️ VFD Ethernet
+          </button>
+          <button id="btnSimulate" class="btn-action-outline" title="Mode Demo Simulasi">
+            ⚡ Simulasi
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Metrics Ribbon -->
+      <div class="metrics-ribbon">
+        <div class="ribbon-item">
+          <small>Energi Sesi (kWh)</small>
+          <strong id="kwhTop" class="mono">0.000</strong>
+        </div>
+        <div class="ribbon-item">
+          <small>Daya Puncak (kW)</small>
+          <strong id="peakTop" class="mono">0.00</strong>
+        </div>
+        <div class="ribbon-item">
+          <small>Frekuensi (Hz)</small>
+          <strong id="freqTop" class="mono">--</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Alert Banner -->
+    <div id="alertBanner" class="alert-box hidden">
+      <span class="alert-icon">⚠️</span>
+      <span id="alertMsg">Terjadi kesalahan koneksi Ethernet</span>
+      <button class="alert-close-btn" onclick="$('alertBanner').classList.add('hidden')">&times;</button>
+    </div>
+
+    <!-- Scrollable Tab Container -->
+    <main class="page-body">
+
+      <!-- ==================== TAB 1: OVERVIEW ==================== -->
+      <div id="tab-overview" class="tab-pane active">
+        <section class="kpi-grid">
+          <div class="kpi-card teal-accent">
+            <div class="kpi-head">
+              <span>Daya Aktif Total (P)</span>
+              <span class="badge-tag teal">Real-time</span>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-val mono"><span id="ov_ptot">--</span> <small>kW</small></div>
+            </div>
+            <div class="kpi-foot">
+              <span>Min: <b id="ov_pmin" class="mono">--</b></span>
+              <span>Max: <b id="ov_pmax" class="mono">--</b></span>
+              <span>Avg: <b id="ov_pavg" class="mono">--</b></span>
+            </div>
+          </div>
+
+          <div class="kpi-card gold-accent">
+            <div class="kpi-head">
+              <span>Daya Reaktif Total (Q)</span>
+              <span class="badge-tag gold">Induktif</span>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-val mono"><span id="ov_qtot">--</span> <small>kVAR</small></div>
+            </div>
+            <div class="kpi-foot">
+              <span>Min: <b id="ov_qmin" class="mono">--</b></span>
+              <span>Max: <b id="ov_qmax" class="mono">--</b></span>
+              <span>Avg: <b id="ov_qavg" class="mono">--</b></span>
+            </div>
+          </div>
+
+          <div class="kpi-card teal-accent">
+            <div class="kpi-head">
+              <span>Daya Semu Total (S)</span>
+              <span class="badge-tag teal">Apparent</span>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-val mono"><span id="ov_stot">--</span> <small>kVA</small></div>
+            </div>
+            <div class="kpi-foot">
+              <span>Kapasitas (indikatif): <b id="ov_scap" class="mono">--%</b></span>
+            </div>
+          </div>
+
+          <div class="kpi-card gold-accent">
+            <div class="kpi-head">
+              <span>Faktor Daya (PF)</span>
+              <span class="badge-tag gold" id="pfStatusBadge">Ideal</span>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-val mono"><span id="ov_pf">--</span></div>
+            </div>
+            <div class="kpi-foot">
+              <span>Standar PLN: <b>&ge; 0.85</b></span>
+              <span id="pfPenaltyNotice" class="badge-tag green">Bebas Denda</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <span>Tegangan L-N (Avg)</span>
+              <span class="badge-tag grey">1-Fasa</span>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-val mono"><span id="ov_vln">--</span> <small>V</small></div>
+            </div>
+            <div class="kpi-foot">
+              <span>Min: <b id="ov_vln_min" class="mono">--</b></span>
+              <span>Max: <b id="ov_vln_max" class="mono">--</b></span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <span>Tegangan L-L (Avg)</span>
+              <span class="badge-tag grey">3-Fasa</span>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-val mono"><span id="ov_vll">--</span> <small>V</small></div>
+            </div>
+            <div class="kpi-foot">
+              <span>Unbalance: <b id="ov_vunb" class="mono">--%</b></span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <span>Arus Rata-rata (I)</span>
+              <span class="badge-tag grey">3-Fasa</span>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-val mono"><span id="ov_iavg">--</span> <small>A</small></div>
+            </div>
+            <div class="kpi-foot">
+              <span>Min: <b id="ov_imin" class="mono">--</b></span>
+              <span>Max: <b id="ov_imax" class="mono">--</b></span>
+              <span>In: <b id="ov_in" class="mono">-- A</b></span>
+              <span>Unbalance: <b id="ov_iunb" class="mono">--%</b></span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <span>THD V / THD I</span>
+              <span class="badge-tag green">IEEE 519</span>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-val mono"><span id="ov_thdv">--</span><small>% THD V</small></div>
+            </div>
+            <div class="kpi-foot">
+              <span>THD I: <b id="ov_thdi" class="mono">--%</b></span>
+              <span>Freq: <b id="ov_freq" class="mono">-- Hz</b></span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Phase Cards -->
+        <section class="section-card">
+          <div class="card-title-row">
+            <div>
+              <h3 id="phaseSectionTitle">Monitoring Beban 1-Fasa &amp; 3-Fasa</h3>
+              <p class="card-subtitle" id="phaseSectionSubtitle">Arus nominal proteksi: 100 A (Panel Pemutus Daya)</p>
+            </div>
+          </div>
+
+          <div class="phase-grid">
+            <!-- Phase L1 -->
+            <div class="phase-card border-l1" id="cardL1">
+              <div class="phase-card-head">
+                <span class="phase-tag l1">Fasa 1 · L1 (R)</span>
+                <span class="cond-tag" id="l1_status">NORMAL</span>
+              </div>
+              <div class="phase-metrics-split">
+                <div class="metric-block">
+                  <small>Arus Fasa (Ia)</small>
+                  <div class="metric-num mono"><span id="l1_ia">--</span><small>A</small></div>
+                </div>
+                <div class="metric-block">
+                  <small>Tegangan L1-N</small>
+                  <div class="metric-num mono"><span id="l1_van">--</span><small>V</small></div>
+                </div>
+              </div>
+              <div class="phase-details-box">
+                <div><small>L1-L2 (Vab):</small> <b id="l1_vab" class="mono">-- V</b></div>
+                <div><small>Daya P1:</small> <b id="l1_p" class="mono">-- kW</b></div>
+                <div><small>Daya Q1:</small> <b id="l1_q" class="mono">-- kVAR</b></div>
+                <div><small>Faktor Daya:</small> <b id="l1_pf" class="mono">--</b></div>
+              </div>
+              <div class="load-bar-wrap">
+                <div class="load-text">
+                  <span>Persentase Beban:</span>
+                  <span class="mono"><b id="l1_pc">0</b>%</span>
+                </div>
+                <div class="bar-track"><div id="l1_bar" class="bar-fill"></div></div>
+              </div>
+            </div>
+
+            <!-- Phase L2 -->
+            <div class="phase-card border-l2" id="cardL2">
+              <div class="phase-card-head">
+                <span class="phase-tag l2">Fasa 2 · L2 (S)</span>
+                <span class="cond-tag" id="l2_status">NORMAL</span>
+              </div>
+              <div class="phase-metrics-split">
+                <div class="metric-block">
+                  <small>Arus Fasa (Ib)</small>
+                  <div class="metric-num mono"><span id="l2_ib">--</span><small>A</small></div>
+                </div>
+                <div class="metric-block">
+                  <small>Tegangan L2-N</small>
+                  <div class="metric-num mono"><span id="l2_vbn">--</span><small>V</small></div>
+                </div>
+              </div>
+              <div class="phase-details-box">
+                <div><small>L2-L3 (Vbc):</small> <b id="l2_vbc" class="mono">-- V</b></div>
+                <div><small>Daya P2:</small> <b id="l2_p" class="mono">-- kW</b></div>
+                <div><small>Daya Q2:</small> <b id="l2_q" class="mono">-- kVAR</b></div>
+                <div><small>Faktor Daya:</small> <b id="l2_pf" class="mono">--</b></div>
+              </div>
+              <div class="load-bar-wrap">
+                <div class="load-text">
+                  <span>Persentase Beban:</span>
+                  <span class="mono"><b id="l2_pc">0</b>%</span>
+                </div>
+                <div class="bar-track"><div id="l2_bar" class="bar-fill"></div></div>
+              </div>
+            </div>
+
+            <!-- Phase L3 -->
+            <div class="phase-card border-l3" id="cardL3">
+              <div class="phase-card-head">
+                <span class="phase-tag l3">Fasa 3 · L3 (T)</span>
+                <span class="cond-tag" id="l3_status">NORMAL</span>
+              </div>
+              <div class="phase-metrics-split">
+                <div class="metric-block">
+                  <small>Arus Fasa (Ic)</small>
+                  <div class="metric-num mono"><span id="l3_ic">--</span><small>A</small></div>
+                </div>
+                <div class="metric-block">
+                  <small>Tegangan L3-N</small>
+                  <div class="metric-num mono"><span id="l3_vcn">--</span><small>V</small></div>
+                </div>
+              </div>
+              <div class="phase-details-box">
+                <div><small>L3-L1 (Vca):</small> <b id="l3_vca" class="mono">-- V</b></div>
+                <div><small>Daya P3:</small> <b id="l3_p" class="mono">-- kW</b></div>
+                <div><small>Daya Q3:</small> <b id="l3_q" class="mono">-- kVAR</b></div>
+                <div><small>Faktor Daya:</small> <b id="l3_pf" class="mono">--</b></div>
+              </div>
+              <div class="load-bar-wrap">
+                <div class="load-text">
+                  <span>Persentase Beban:</span>
+                  <span class="mono"><b id="l3_pc">0</b>%</span>
+                </div>
+                <div class="bar-track"><div id="l3_bar" class="bar-fill"></div></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Charts: Square Power Bar Chart & Current Donut -->
+        <section class="overview-charts-grid">
+          <div class="content-card">
+            <div class="card-title-row">
+              <div>
+                <h3>Tren Daya Persegi (P Total &amp; Q Total)</h3>
+                <p class="card-subtitle">Format kolom batang persegi (Square Chart) • kW &amp; kVAR</p>
+              </div>
+              <span class="badge-tag gold">Square Chart</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chartOvPower"></canvas>
+            </div>
+          </div>
+
+          <div class="content-card">
+            <div class="card-title-row">
+              <div>
+                <h3>Porsi Arus Beban</h3>
+                <p class="card-subtitle">Distribusi arus antar fasa (100% pada Fasa 1 saat 1-Phase)</p>
+              </div>
+            </div>
+            <div class="chart-container donut-wrap">
+              <canvas id="chartOvDonut"></canvas>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ==================== TAB 2: VOLTAGE ==================== -->
+      <div id="tab-voltage" class="tab-pane">
+        <div class="section-banner">
+          <h2>Metering Tegangan 1-Phase &amp; 3-Phase</h2>
+          <p>Pengukuran Tegangan Fasa ke Netral (L-N), Tegangan Antar Fasa (L-L), statistik Min, Max, Avg dan Ketidakseimbangan Tegangan.</p>
+        </div>
+
+        <div id="noticeVolt1Ph" class="info-note">
+          ℹ️ <b>Sistem Menggunakan Sumber Listrik 1-Phase (Fasa Tunggal L1 + N):</b> Hanya fasa L1 yang terhubung ke tegangan sumber 230V. Fasa L2 dan L3 tidak terhubung kawat fisik (0.0 V). Oleh karena itu, tidak ada beda potensial tegangan antar fasa (Vab, Vbc, Vca = 0.0 V).
+        </div>
+
+        <!-- 1-Phase Voltages (L-N) -->
+        <div class="content-card">
+          <div class="card-title-row">
+            <h3>1. Tegangan 1-Phase (Fasa ke Netral / L-N)</h3>
+            <span class="badge-tag teal">Nominal 230 V AC</span>
+          </div>
+
+          <div class="grid-3">
+            <div class="stat-panel">
+              <small>Tegangan Van (L1 - N)</small>
+              <div class="stat-val mono"><span id="v_van">--</span> <small>V</small></div>
+              <span class="stat-dev" id="dev_van">Deviasi: 0.0%</span>
+            </div>
+            <div class="stat-panel">
+              <small>Tegangan Vbn (L2 - N)</small>
+              <div class="stat-val mono"><span id="v_vbn">--</span> <small>V</small></div>
+              <span class="stat-dev" id="dev_vbn">Deviasi: 0.0%</span>
+            </div>
+            <div class="stat-panel">
+              <small>Tegangan Vcn (L3 - N)</small>
+              <div class="stat-val mono"><span id="v_vcn">--</span> <small>V</small></div>
+              <span class="stat-dev" id="dev_vcn">Deviasi: 0.0%</span>
+            </div>
+          </div>
+
+          <div class="stats-summary-table">
+            <div class="stat-box">
+              <small>L-N Min (Saat Ini)</small>
+              <strong id="v_ln_cur_min" class="mono text-teal">-- V</strong>
+            </div>
+            <div class="stat-box">
+              <small>L-N Max (Saat Ini)</small>
+              <strong id="v_ln_cur_max" class="mono text-teal">-- V</strong>
+            </div>
+            <div class="stat-box">
+              <small>L-N Rata-Rata</small>
+              <strong id="v_ln_cur_avg" class="mono text-teal">-- V</strong>
+            </div>
+            <div class="stat-box">
+              <small>Ketidakseimbangan L-N</small>
+              <strong id="v_ln_unb" class="mono text-teal">-- %</strong>
+            </div>
+            <div class="stat-box">
+              <small>Rekor Min Sesi</small>
+              <strong id="v_ln_ses_min" class="mono">-- V</strong>
+            </div>
+            <div class="stat-box">
+              <small>Rekor Max Sesi</small>
+              <strong id="v_ln_ses_max" class="mono">-- V</strong>
+            </div>
+            <div class="stat-box">
+              <small>Rata-rata Sesi</small>
+              <strong id="v_ln_ses_avg" class="mono">-- V</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3-Phase Voltages (L-L) -->
+        <div class="content-card">
+          <div class="card-title-row">
+            <h3>2. Tegangan 3-Phase (Antar Fasa / L-L)</h3>
+            <span class="badge-tag gold">Nominal 400 V AC</span>
+          </div>
+
+          <div class="grid-3">
+            <div class="stat-panel">
+              <small>Tegangan Vab (L1 - L2)</small>
+              <div class="stat-val mono"><span id="v_vab">--</span> <small>V</small></div>
+              <span class="stat-sub-label">Fasa R ke S</span>
+            </div>
+            <div class="stat-panel">
+              <small>Tegangan Vbc (L2 - L3)</small>
+              <div class="stat-val mono"><span id="v_vbc">--</span> <small>V</small></div>
+              <span class="stat-sub-label">Fasa S ke T</span>
+            </div>
+            <div class="stat-panel">
+              <small>Tegangan Vca (L3 - L1)</small>
+              <div class="stat-val mono"><span id="v_vca">--</span> <small>V</small></div>
+              <span class="stat-sub-label">Fasa T ke R</span>
+            </div>
+          </div>
+
+          <div class="stats-summary-table">
+            <div class="stat-box">
+              <small>L-L Min (Saat Ini)</small>
+              <strong id="v_ll_cur_min" class="mono text-gold">-- V</strong>
+            </div>
+            <div class="stat-box">
+              <small>L-L Max (Saat Ini)</small>
+              <strong id="v_ll_cur_max" class="mono text-gold">-- V</strong>
+            </div>
+            <div class="stat-box">
+              <small>L-L Rata-Rata</small>
+              <strong id="v_ll_cur_avg" class="mono text-gold">-- V</strong>
+            </div>
+            <div class="stat-box">
+              <small>Ketidakseimbangan L-L</small>
+              <strong id="v_ll_unb" class="mono text-teal">-- %</strong>
+            </div>
+            <div class="stat-box">
+              <small>Rekor Min Sesi</small>
+              <strong id="v_ll_ses_min" class="mono">-- V</strong>
+            </div>
+            <div class="stat-box">
+              <small>Rekor Max Sesi</small>
+              <strong id="v_ll_ses_max" class="mono">-- V</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Voltage Detailed Chart -->
+        <div class="content-card">
+          <div class="card-title-row">
+            <h3>Grafik Tren Tegangan (Van, Vbn, Vcn &amp; Vab, Vbc, Vca)</h3>
+            <span class="badge-tag grey">Live Volt RMS</span>
+          </div>
+          <div class="chart-container large">
+            <canvas id="chartVoltageDetailed"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 3: CURRENT ==================== -->
+      <div id="tab-current" class="tab-pane">
+        <div class="section-banner">
+          <h2>Metering Arus 3-Fasa &amp; 1-Fasa</h2>
+          <p>Pengukuran Arus Fasa (Ia, Ib, Ic), Arus Kawat Netral (In), statistik Min, Max, Avg serta ketidakseimbangan beban.</p>
+        </div>
+
+        <div id="noticeCurr1Ph" class="info-note">
+          ℹ️ <b>Karakteristik Arus 1-Phase:</b> Beban hanya mengalir melalui kawat fasa L1 dan kembali melalui kawat Netral In (Ia = In). Kawat fasa L2 dan L3 tidak dibebani (0.0 A).
+        </div>
+
+        <div class="grid-4">
+          <div class="stat-panel border-l1">
+            <small>Arus Fasa Ia (L1)</small>
+            <div class="stat-val mono"><span id="c_ia">--</span> <small>A</small></div>
+            <div class="sub-bar-wrap">
+              <div class="sub-track"><div id="c_bar_ia" class="sub-fill l1"></div></div>
+              <small>Beban: <b id="c_pc_ia" class="mono">0%</b></small>
+            </div>
+          </div>
+
+          <div class="stat-panel border-l2">
+            <small>Arus Fasa Ib (L2)</small>
+            <div class="stat-val mono"><span id="c_ib">--</span> <small>A</small></div>
+            <div class="sub-bar-wrap">
+              <div class="sub-track"><div id="c_bar_ib" class="sub-fill l2"></div></div>
+              <small>Beban: <b id="c_pc_ib" class="mono">0%</b></small>
+            </div>
+          </div>
+
+          <div class="stat-panel border-l3">
+            <small>Arus Fasa Ic (L3)</small>
+            <div class="stat-val mono"><span id="c_ic">--</span> <small>A</small></div>
+            <div class="sub-bar-wrap">
+              <div class="sub-track"><div id="c_bar_ic" class="sub-fill l3"></div></div>
+              <small>Beban: <b id="c_pc_ic" class="mono">0%</b></small>
+            </div>
+          </div>
+
+          <div class="stat-panel border-neutral">
+            <small>Arus Netral (In)</small>
+            <div class="stat-val mono"><span id="c_in">--</span> <small>A</small></div>
+            <div class="sub-bar-wrap">
+              <div class="sub-track"><div id="c_bar_in" class="sub-fill neutral"></div></div>
+              <small>Arus Balik: <b id="c_pc_in" class="mono">0%</b></small>
+            </div>
+          </div>
+        </div>
+
+        <div class="content-card">
+          <div class="card-title-row">
+            <h3>Statistik Arus 3-Fasa &amp; 1-Fasa</h3>
+            <span class="badge-tag green">Kapasitas Aman</span>
+          </div>
+
+          <div class="stats-summary-table">
+            <div class="stat-box">
+              <small>Arus Rata-Rata (I Avg)</small>
+              <strong id="c_cur_avg" class="mono text-teal">-- A</strong>
+            </div>
+            <div class="stat-box">
+              <small>Arus Min (I Min)</small>
+              <strong id="c_cur_min" class="mono text-teal">-- A</strong>
+            </div>
+            <div class="stat-box">
+              <small>Arus Max (I Max)</small>
+              <strong id="c_cur_max" class="mono text-teal">-- A</strong>
+            </div>
+            <div class="stat-box">
+              <small>Ketidakseimbangan Arus (Worst)</small>
+              <strong id="c_unb" class="mono text-gold">-- %</strong>
+            </div>
+            <div class="stat-box">
+              <small>Unbalance Fasa A</small>
+              <strong id="c_unb_a" class="mono">-- %</strong>
+            </div>
+            <div class="stat-box">
+              <small>Unbalance Fasa B</small>
+              <strong id="c_unb_b" class="mono">-- %</strong>
+            </div>
+            <div class="stat-box">
+              <small>Unbalance Fasa C</small>
+              <strong id="c_unb_c" class="mono">-- %</strong>
+            </div>
+            <div class="stat-box">
+              <small>Rekor Min Sesi</small>
+              <strong id="c_ses_min" class="mono">-- A</strong>
+            </div>
+            <div class="stat-box">
+              <small>Rekor Max Sesi</small>
+              <strong id="c_ses_max" class="mono">-- A</strong>
+            </div>
+            <div class="stat-box">
+              <small>Arus Puncak Sesi</small>
+              <strong id="c_peak" class="mono text-gold">-- A</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="content-card">
+          <div class="card-title-row">
+            <h3>Grafik Tren Arus 3-Fasa &amp; Netral</h3>
+            <span class="badge-tag grey">Live Ampere</span>
+          </div>
+          <div class="chart-container large">
+            <canvas id="chartCurrentDetailed"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 4: POWER ==================== -->
+      <div id="tab-power" class="tab-pane">
+        <div class="section-banner">
+          <h2>Metering Daya &amp; Energi Lengkap</h2>
+          <p>Monitoring Daya Aktif (P), Daya Reaktif (Q), Daya Semu (S), Faktor Daya per fasa, dan Total dengan representasi grafik persegi (Square Chart).</p>
+        </div>
+
+        <div class="grid-2">
+          <!-- Active Power P -->
+          <div class="content-card">
+            <div class="card-title-row">
+              <h3>1. Daya Aktif (P - kW)</h3>
+              <span class="badge-tag teal">Daya Nyata</span>
+            </div>
+
+            <div class="hero-metric-box">
+              <small>Daya Aktif Total (P Total)</small>
+              <div class="hero-num mono"><span id="p_tot">--</span> <small>kW</small></div>
+            </div>
+
+            <div class="grid-3 mini-gap">
+              <div class="mini-stat-card">
+                <small>Fasa 1 (P1)</small>
+                <b id="p_p1" class="mono">-- kW</b>
+              </div>
+              <div class="mini-stat-card">
+                <small>Fasa 2 (P2)</small>
+                <b id="p_p2" class="mono">-- kW</b>
+              </div>
+              <div class="mini-stat-card">
+                <small>Fasa 3 (P3)</small>
+                <b id="p_p3" class="mono">-- kW</b>
+              </div>
+            </div>
+
+            <div class="stats-summary-table compact">
+              <div class="stat-box"><small>P Min Fasa</small><strong id="p_min" class="mono">-- kW</strong></div>
+              <div class="stat-box"><small>P Max Fasa</small><strong id="p_max" class="mono">-- kW</strong></div>
+              <div class="stat-box"><small>P Rata-rata Fasa</small><strong id="p_avg" class="mono">-- kW</strong></div>
+              <div class="stat-box"><small>Puncak Sesi</small><strong id="p_ses_peak" class="mono text-gold">-- kW</strong></div>
+            </div>
+          </div>
+
+          <!-- Reactive Power Q -->
+          <div class="content-card">
+            <div class="card-title-row">
+              <h3>2. Daya Reaktif (Q - kVAR)</h3>
+              <span class="badge-tag gold">Daya Magnetik</span>
+            </div>
+
+            <div class="hero-metric-box gold-theme">
+              <small>Daya Reaktif Total (Q Total)</small>
+              <div class="hero-num mono"><span id="q_tot">--</span> <small>kVAR</small></div>
+            </div>
+
+            <div class="grid-3 mini-gap">
+              <div class="mini-stat-card">
+                <small>Fasa 1 (Q1)</small>
+                <b id="q_q1" class="mono">-- kVAR</b>
+              </div>
+              <div class="mini-stat-card">
+                <small>Fasa 2 (Q2)</small>
+                <b id="q_q2" class="mono">-- kVAR</b>
+              </div>
+              <div class="mini-stat-card">
+                <small>Fasa 3 (Q3)</small>
+                <b id="q_q3" class="mono">-- kVAR</b>
+              </div>
+            </div>
+
+            <div class="stats-summary-table compact">
+              <div class="stat-box"><small>Q Min Fasa</small><strong id="q_min" class="mono">-- kVAR</strong></div>
+              <div class="stat-box"><small>Q Max Fasa</small><strong id="q_max" class="mono">-- kVAR</strong></div>
+              <div class="stat-box"><small>Q Rata-rata Fasa</small><strong id="q_avg" class="mono">-- kVAR</strong></div>
+              <div class="stat-box"><small>Rata-rata Sesi</small><strong id="q_ses_avg" class="mono text-gold">-- kVAR</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Apparent Power & PF -->
+        <div class="grid-2">
+          <div class="content-card">
+            <div class="card-title-row">
+              <h3>3. Daya Semu (S - kVA)</h3>
+              <span class="badge-tag teal">Beban Trafo</span>
+            </div>
+            <div class="inline-metrics">
+              <div><small>Total (S Total):</small> <strong id="s_tot" class="mono text-teal">-- kVA</strong></div>
+              <div><small>S1:</small> <b id="s_s1" class="mono">-- kVA</b></div>
+              <div><small>S2:</small> <b id="s_s2" class="mono">-- kVA</b></div>
+              <div><small>S3:</small> <b id="s_s3" class="mono">-- kVA</b></div>
+            </div>
+          </div>
+
+          <div class="content-card">
+            <div class="card-title-row">
+              <h3>4. Faktor Daya (Power Factor)</h3>
+              <span class="badge-tag gold">Efisiensi</span>
+            </div>
+            <div class="inline-metrics">
+              <div><small>PF Rata-Rata:</small> <strong id="pf_avg" class="mono text-gold">--</strong></div>
+              <div><small>PF L1:</small> <b id="pf_l1" class="mono">--</b></div>
+              <div><small>PF L2:</small> <b id="pf_l2" class="mono">--</b></div>
+              <div><small>PF L3:</small> <b id="pf_l3" class="mono">--</b></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Energy Cumulative -->
+        <div class="content-card">
+          <div class="card-title-row">
+            <h3>5. Akumulasi Energi Sesi</h3>
+            <span class="badge-tag green">Integrasi Waktu Nyata</span>
+          </div>
+          <div class="grid-3">
+            <div class="stat-panel">
+              <small>Energi Aktif (kWh)</small>
+              <div class="stat-val mono text-teal"><span id="energy_kwh">0.000</span> <small>kWh</small></div>
+              <span class="stat-sub-label">Konsumsi Daya Nyata</span>
+            </div>
+            <div class="stat-panel">
+              <small>Energi Reaktif (kVARh)</small>
+              <div class="stat-val mono text-gold"><span id="energy_kvarh">0.000</span> <small>kVARh</small></div>
+              <span class="stat-sub-label">Konsumsi Daya Magnetik</span>
+            </div>
+            <div class="stat-panel">
+              <small>Estimasi Biaya Sesi</small>
+              <div class="stat-val mono text-dark"><span id="energy_cost">Rp 0</span></div>
+              <span class="stat-sub-label" id="tariffLabel">Tarif Rp 1.444,70 / kWh</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Square Power Trend Chart (Detailed) -->
+        <div class="content-card">
+          <div class="card-title-row">
+            <div>
+              <h3>Grafik Persegi Tren Daya (P, Q, &amp; S)</h3>
+              <p class="card-subtitle">Format kolom batang persegi (Square Chart) membandingkan Daya Aktif, Reaktif, dan Semu</p>
+            </div>
+            <span class="badge-tag gold">Square Chart</span>
+          </div>
+          <div class="chart-container large">
+            <canvas id="chartPowerDetailed"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 4B: AKUMULASI ENERGI METmetER ==================== -->
+      <div id="tab-energy" class="tab-pane">
+        <div class="section-banner">
+          <div class="banner-flex">
+            <div>
+              <h2>Akumulasi Energi Meter (Accum Wh · VAh · VARh)</h2>
+              <p>Pembacaan langsung register akumulator di power meter, sama seperti layar meter: Delivered (Del), Received (Rec), Del + Rec (D+R), dan Del &minus; Rec (D&minus;R). Satuan otomatis (k, M, G).</p>
+            </div>
+            <span class="badge-tag grey" id="enStatusBadge">Menunggu data</span>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <!-- Accum Wh -->
+          <div class="content-card">
+            <div class="card-title-row">
+              <h3>Accum Wh</h3>
+              <span class="badge-tag teal">Energi Aktif</span>
+            </div>
+            <div class="table-scroll">
+              <table class="clean-table small">
+                <thead>
+                  <tr><th>Jenis</th><th>Nilai</th><th>Satuan</th></tr>
+                </thead>
+                <tbody id="enBodyA"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Accum VAh -->
+          <div class="content-card">
+            <div class="card-title-row">
+              <h3>Accum VAh</h3>
+              <span class="badge-tag grey">Energi Semu</span>
+            </div>
+            <div class="table-scroll">
+              <table class="clean-table small">
+                <thead>
+                  <tr><th>Jenis</th><th>Nilai</th><th>Satuan</th></tr>
+                </thead>
+                <tbody id="enBodyS"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Accum VARh -->
+          <div class="content-card">
+            <div class="card-title-row">
+              <h3>Accum VARh</h3>
+              <span class="badge-tag gold">Energi Reaktif</span>
+            </div>
+            <div class="table-scroll">
+              <table class="clean-table small">
+                <thead>
+                  <tr><th>Jenis</th><th>Nilai</th><th>Satuan</th></tr>
+                </thead>
+                <tbody id="enBodyR"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="content-card">
+          <div class="card-title-row">
+            <h3>Cek Konsistensi Register</h3>
+            <span class="badge-tag grey" id="enCheckBadge">--</span>
+          </div>
+          <p class="note-text" id="enCheckText">Menunggu data akumulasi energi dari meter...</p>
+          <p class="note-text"><i>Akumulator ini adalah hitungan permanen di dalam meter sejak pemasangan atau reset terakhir, berbeda dari &quot;Akumulasi Energi Sesi&quot; di tab Daya &amp; Energi yang dihitung dashboard sejak terhubung. Di meter, Del = energi ke arah beban (impor) dan Rec = energi balik (ekspor). Nilai D+R dan D&minus;R seharusnya sama dengan Del + Rec dan Del &minus; Rec; jika tidak, periksa alamat register atau urutan word di firmware.</i></p>
+        </div>
+      </div>
+
+      <!-- ==================== TAB: INVERTER & VFD CONTROL ==================== -->
+      <div id="tab-vfd" class="tab-pane">
+        <div class="section-banner">
+          <h2>Kontrol Inverter &amp; VFD (Variable Frequency Drive)</h2>
+          <p>Pusat Kendali Penggerak Motor Induksi 3-Fasa, Pemantauan Parameter Dinamis, Analisis Karakteristik V/F, Efisiensi Energi &amp; Datalogger Operasi.</p>
+        </div>
+
+        <!-- ================= PANEL KONEKSI ETHERNET VFD LANGSUNG KE LAPTOP ================= -->
+        <div class="content-card vfd-eth-card" style="margin-bottom: 16px;">
+          <div class="card-title-row">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span class="vfd-eth-icon" style="font-size: 22px;">🔌</span>
+              <div>
+                <h3 style="margin: 0; font-size: 15px;">Panel Koneksi Ethernet VFD (Direct RJ-45 Laptop ke VFD Inverter)</h3>
+                <p class="card-subtitle" style="margin: 2px 0 0;">Komunikasi Modbus TCP via kabel LAN Ethernet langsung dari laptop ke VFD (Peer-to-Peer tanpa switch)</p>
+              </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <span id="vfdEthModeBadge" class="badge-tag green">Mode Simulasi Fisika</span>
+              <span id="vfdEthStatusPill" class="vfd-eth-pill standby">
+                <span class="vfd-eth-dot"></span>
+                <span id="vfdEthStatusText">STANDBY (Belum Terkoneksi)</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Baris Status Interface Laptop & Quick Health -->
+          <div class="vfd-nic-banner">
+            <div class="vfd-nic-item">
+              <span class="nic-label">Adapter Laptop:</span>
+              <b id="vfdNicName" class="mono text-teal">Ethernet (RJ-45)</b>
+            </div>
+            <div class="vfd-nic-item">
+              <span class="nic-label">IP Laptop (Host):</span>
+              <b id="vfdNicIp" class="mono text-dark">192.168.10.10</b>
+            </div>
+            <div class="vfd-nic-item">
+              <span class="nic-label">Status Fisik Kabel:</span>
+              <span id="vfdCableStatus" class="badge-tag grey">Kabel Terputus</span>
+            </div>
+            <div class="vfd-nic-item">
+              <span class="nic-label">Latensi (TCP Ping):</span>
+              <b id="vfdEthPingDisp" class="mono text-teal">-- ms</b>
+            </div>
+            <div class="vfd-nic-item">
+              <span class="nic-label">Paket TX / RX:</span>
+              <span class="mono"><b id="vfdEthTxCount">0</b> / <b id="vfdEthRxCount">0</b></span>
+            </div>
+          </div>
+
+          <!-- Form Konfigurasi Target VFD Ethernet -->
+          <div class="vfd-eth-controls-grid">
+            <!-- Input IP Target VFD -->
+            <div class="form-group">
+              <label for="vfdEthIp"><b>IP Address VFD:</b></label>
+              <input id="vfdEthIp" type="text" class="form-control mono" value="192.168.10.2" placeholder="contoh: 192.168.10.2">
+            </div>
+
+            <!-- Input Port Modbus TCP -->
+            <div class="form-group">
+              <label for="vfdEthPort"><b>Port Modbus TCP:</b></label>
+              <input id="vfdEthPort" type="number" class="form-control mono" value="502" min="1" max="65535">
+            </div>
+
+            <!-- Input Slave ID / Unit ID -->
+            <div class="form-group">
+              <label for="vfdEthSlave"><b>Slave / Unit ID:</b></label>
+              <input id="vfdEthSlave" type="number" class="form-control mono" value="1" min="1" max="255">
+            </div>
+
+            <!-- Mode Operasi -->
+            <div class="form-group">
+              <label for="vfdDriverMode"><b>Mode Kendali VFD:</b></label>
+              <select id="vfdDriverMode" class="form-control">
+                <option value="SIMULATION" selected>Simulasi Fisika Internal (Uji Coba SCADA)</option>
+                <option value="PHYSICAL">Fisik Nyata (Direct Ethernet RJ-45 Modbus TCP)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Quick Presets IP -->
+          <div class="vfd-presets-row" style="margin-top: 10px;">
+            <span class="preset-label">Preset IP Populer:</span>
+            <button class="btn-preset-ip" data-ip="192.168.10.2" data-port="502">192.168.10.2:502 (Default Subnet Laptop)</button>
+            <button class="btn-preset-ip" data-ip="192.168.10.3" data-port="502">192.168.10.3:502 (Inverter 2)</button>
+            <button class="btn-preset-ip" data-ip="192.168.1.100" data-port="502">192.168.1.100:502 (Schneider ATV / Delta)</button>
+            <button class="btn-preset-ip" data-ip="192.168.0.10" data-port="502">192.168.0.10:502 (Inovance / ABB)</button>
+            <button class="btn-preset-ip" data-ip="127.0.0.1" data-port="502">127.0.0.1:502 (Modbus Simulator)</button>
+          </div>
+
+          <!-- Baris Tombol Aksi Koneksi -->
+          <div class="vfd-eth-actions-bar" style="margin-top: 14px;">
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button id="btnVfdEthConnect" class="btn-action-primary">
+                <span>🔌 Hubungkan Ethernet VFD</span>
+              </button>
+              <button id="btnVfdEthPing" class="btn-action-outline">
+                <span>📶 Test Ping / Latensi</span>
+              </button>
+              <button id="btnVfdEthScan" class="btn-action-outline" title="Pindai perangkat aktif pada subnet laptop 192.168.10.x">
+                <span>🔎 Scan Subnet (192.168.10.x)</span>
+              </button>
+              <button id="btnVfdEthToggleTraffic" class="btn-action-outline" title="Tampilkan / Sembunyikan Log Frame Modbus">
+                <span>📋 Toggle Log Trafik</span>
+              </button>
+            </div>
+
+            <!-- Petunjuk Koneksi Singkat (Help) -->
+            <button id="btnVfdEthHelpToggle" class="btn-link" style="font-size: 12px; color: var(--primary-teal); cursor: pointer; background: none; border: none; font-weight: 700;">
+              ℹ️ Panduan Hubung Langsung Kabel LAN
+            </button>
+          </div>
+
+          <!-- Petunjuk Konfigurasi Kabel Langsung Laptop ke VFD (Collapsible) -->
+          <div id="vfdEthHelpBox" class="vfd-help-box" style="display: none; margin-top: 12px;">
+            <div class="info-note" style="background: var(--bg-surface); border-left: 4px solid var(--primary-teal);">
+              <strong>Panduan Hubung Langsung (Peer-to-Peer) Laptop ke Inverter VFD via Kabel LAN:</strong>
+              <ol style="margin: 8px 0 4px 18px; padding: 0; line-height: 1.6; font-size: 12px;">
+                <li><b>Colok Kabel LAN:</b> Hubungkan kabel LAN (UTP Cat5e/Cat6) dari port RJ-45 laptop langsung ke port Ethernet VFD (atau modul Modbus TCP). Port modern laptop mendukung Auto-MDIX (bisa kabel lurus maupun silang).</li>
+                <li><b>IP Adapter Laptop Terdeteksi:</b> Laptop Anda menggunakan IP <code class="code-badge">192.168.10.10</code> dengan Netmask <code class="code-badge">255.255.255.0</code>.</li>
+                <li><b>Setting IP pada Display VFD:</b> Pastikan parameter IP pada VFD satu subnet, misalnya IP VFD diatur ke <code class="code-badge">192.168.10.2</code> atau <code class="code-badge">192.168.10.20</code> dengan Subnet Mask <code class="code-badge">255.255.255.0</code>.</li>
+                <li><b>Uji Koneksi:</b> Klik <b>"Test Ping / Latensi"</b>. Bila status socket merespons normal, klik <b>"Hubungkan Ethernet VFD"</b> untuk memulai kontrol real-time.</li>
+              </ol>
+            </div>
+          </div>
+
+          <!-- Console Terminal Live Trafik Modbus TCP (Collapsible) -->
+          <div id="vfdTrafficBox" class="vfd-traffic-box" style="margin-top: 12px;">
+            <div class="traffic-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <span class="traffic-title mono" style="font-size: 12px; font-weight: 700; color: var(--text-dark);">⚡ Monitor Frame Modbus TCP / Ethernet Traffic</span>
+              <button id="btnClearVfdTraffic" class="btn-action-outline" style="padding: 2px 8px; font-size: 11px;" title="Bersihkan Terminal">Bersihkan</button>
+            </div>
+            <div id="vfdTrafficLog" class="vfd-traffic-terminal mono">
+              <div class="log-line info">[SYS] Inisialisasi adapter Ethernet Laptop: 192.168.10.10 (Direct RJ-45)</div>
+              <div class="log-line info">[SYS] Target VFD disetel ke 192.168.10.2:502 (Modbus TCP)</div>
+              <div class="log-line ok">[SYS] Engine fisika internal siap mensimulasikan dinamika respon motor.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Banner Status Operasi & Tombol E-Stop Cepat -->
+        <div class="vfd-status-banner">
+          <div class="vfd-status-info">
+            <div class="vfd-status-chip">
+              <span class="vfd-dot" id="vfdStatusDot"></span>
+              <span id="vfdStatusText">STOPPED</span>
+            </div>
+            <div class="vfd-badge-meta">
+              <span>Arah: <b id="vfdDirText" class="text-teal">FORWARD (FWD)</b></span>
+              <span>•</span>
+              <span>Mode: <b id="vfdModeText">Linear V/F</b></span>
+              <span>•</span>
+              <span>Kendali: <b id="vfdSourceText">SCADA / Modbus RTU</b></span>
+            </div>
+          </div>
+          <div class="vfd-banner-actions">
+            <button id="btnVfdEstop" class="btn-vfd-estop" title="Hentikan Inverter Seketika!">
+              🛑 EMERGENCY STOP
+            </button>
+          </div>
+        </div>
+
+        <!-- Grid 8 KPI Telemetri Utama Inverter -->
+        <div class="grid-4" style="margin-top: 16px;">
+          <!-- 1. Frekuensi Output -->
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <span>Frekuensi Output (f<sub>out</sub>)</span>
+              <span class="badge-tag teal">Output Inverter</span>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-val mono"><span id="vfd_out_freq">0.00</span> <small>Hz</small></div>
+            </div>
+            <div class="kpi-foot">
+              <span>Target Setpoint: <b id="vfd_target_disp" class="mono text-teal">45.00 Hz</b></span>
+            </div>
+          </div>
+
+          <!-- 2. Kecepatan Motor RPM -->
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <span>Kecepatan Motor (N)</span>
+              <span class="badge-tag gold">Rotor Speed</span>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-val mono"><span id="vfd_rpm">0.0</span> <small>RPM</small></div>
+            </div>
+            <div class="kpi-foot">
+              <span>Sinkron: <b id="vfd_sync_rpm" class="mono">0.0 RPM</b> (Slip ~3.5%)</span>
+            </div>
+          </div>
+
+          <!-- 3. Tegangan Output PWM -->
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <span>Tegangan Output (V<sub>out</sub>)</span>
+              <span class="badge-tag grey">Termodulasi RMS</span>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-val mono"><span id="vfd_out_volt">0.00</span> <small>V</small></div>
+            </div>
+            <div class="kpi-foot">
+              <span>Tegangan Basis: <b class="mono">388.00 V AC</b></span>
+            </div>
+          </div>
+
+          <!-- 4. Arus Beban Motor -->
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <span>Arus Motor (I<sub>out</sub>)</span>
+              <span class="badge-tag teal">Stator Current</span>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-val mono"><span id="vfd_out_curr">0.00</span> <small>A</small></div>
+            </div>
+            <div class="kpi-foot">
+              <span>Kapasitas Beban: <b id="vfd_curr_load" class="mono">0.0%</b></span>
+            </div>
+          </div>
+
+          <!-- 5. Torsi Motor -->
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <span>Torsi Motor (Torque)</span>
+              <span class="badge-tag gold">Estimasi Mekanik</span>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-val mono"><span id="vfd_torque_nm">0.00</span> <small>Nm</small></div>
+            </div>
+            <div class="kpi-foot">
+              <span>Persentase Torsi: <b id="vfd_torque_pct" class="mono">0.0%</b> rated</span>
+            </div>
+          </div>
+
+          <!-- 6. Daya Motor Output -->
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <span>Daya Motor (P<sub>out</sub>)</span>
+              <span class="badge-tag green">Mekanik</span>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-val mono"><span id="vfd_out_pwr">0.00</span> <small>kW</small></div>
+            </div>
+            <div class="kpi-foot">
+              <span>Daya Input PM5300: <b id="vfd_in_pwr" class="mono">0.00 kW</b></span>
+            </div>
+          </div>
+
+          <!-- 7. Tegangan DC Bus -->
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <span>Tegangan DC Bus (V<sub>dc</sub>)</span>
+              <span class="badge-tag grey">Capacitor Link</span>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-val mono"><span id="vfd_dc_bus">545.0</span> <small>Vdc</small></div>
+            </div>
+            <div class="kpi-foot">
+              <span>Tegangan Puncak: <b class="mono">&radic;2 &times; V<sub>LL</sub></b></span>
+            </div>
+          </div>
+
+          <!-- 8. Suhu Heatsink IGBT & Efisiensi -->
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <span>Efisiensi &amp; Suhu IGBT</span>
+              <span id="vfdTempBadge" class="badge-tag green">Normal</span>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-val mono"><span id="vfd_eff">0.00</span> <small>%</small></div>
+            </div>
+            <div class="kpi-foot">
+              <span>Suhu Heatsink: <b id="vfd_temp" class="mono">38.5 &deg;C</b></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cockpit Kendali & Pengaturan Parameter (2 Kolom) -->
+        <div class="grid-2" style="margin-top: 16px;">
+          <!-- Kolom Kiri: Panel Kontrol Operasi & Setpoint -->
+          <div class="content-card">
+            <div class="card-title-row">
+              <h3>1. Kokpit Kendali Operasi Inverter</h3>
+              <span class="badge-tag teal">Interactive Controls</span>
+            </div>
+
+            <!-- Tombol Aksi Utama -->
+            <div class="vfd-btn-grid">
+              <button id="btnVfdStart" class="btn-vfd btn-vfd-start">
+                <span class="btn-icon">▶️</span>
+                <span>START / RUN</span>
+              </button>
+              <button id="btnVfdStop" class="btn-vfd btn-vfd-stop">
+                <span class="btn-icon">⏹️</span>
+                <span>STOP (Decel)</span>
+              </button>
+              <button id="btnVfdDir" class="btn-vfd btn-vfd-dir">
+                <span class="btn-icon">🔄</span>
+                <span id="btnVfdDirLabel">Arah: FWD</span>
+              </button>
+              <button id="btnVfdJog" class="btn-vfd btn-vfd-jog">
+                <span class="btn-icon">⚡</span>
+                <span>JOG (5 Hz)</span>
+              </button>
+              <button id="btnVfdResetFault" class="btn-vfd btn-vfd-reset">
+                <span class="btn-icon">🛠️</span>
+                <span>Reset Alarm</span>
+              </button>
+            </div>
+
+            <!-- Kontrol Slider & Frekuensi Target -->
+            <div class="vfd-slider-box" style="margin-top: 18px;">
+              <div class="vfd-slider-head">
+                <label for="vfdFreqSlider"><b>Target Frekuensi Inverter:</b></label>
+                <div class="vfd-slider-val mono"><span id="vfdSliderVal">45.00</span> Hz</div>
+              </div>
+              <input id="vfdFreqSlider" type="range" min="0" max="60" step="0.5" value="45.0" class="vfd-range-slider">
+              
+              <!-- Quick Presets -->
+              <div class="vfd-presets-row">
+                <span class="preset-label">Preset:</span>
+                <button class="btn-preset-freq" data-freq="10">10 Hz</button>
+                <button class="btn-preset-freq" data-freq="20">20 Hz</button>
+                <button class="btn-preset-freq" data-freq="30">30 Hz</button>
+                <button class="btn-preset-freq" data-freq="40">40 Hz</button>
+                <button class="btn-preset-freq" data-freq="45">45 Hz</button>
+                <button class="btn-preset-freq" data-freq="50">50 Hz</button>
+                <button class="btn-preset-freq" data-freq="60">60 Hz</button>
+              </div>
+
+              <!-- Input Numerik Manual -->
+              <div class="vfd-manual-input-row" style="margin-top: 12px;">
+                <input id="vfdFreqInput" type="number" step="0.1" min="0" max="65" value="45.00" class="vfd-num-input" placeholder="0.00 - 60.00 Hz">
+                <button id="btnApplyFreq" class="btn-action-primary">
+                  <span>Terapkan Setpoint Hz</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Kolom Kanan: Pengaturan Parameter Inverter & Motor -->
+          <div class="content-card">
+            <div class="card-title-row">
+              <h3>2. Konfigurasi Parameter VFD &amp; Motor</h3>
+              <span class="badge-tag gold">Drive Parameters</span>
+            </div>
+
+            <div class="vfd-param-form">
+              <div class="form-row">
+                <label for="vfdAccTime">Waktu Akselerasi (T<sub>acc</sub>):</label>
+                <div class="input-unit-wrap">
+                  <input id="vfdAccTime" type="number" step="0.5" min="1" max="120" value="5.0" class="form-control mono">
+                  <span class="unit">detik</span>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <label for="vfdDecTime">Waktu Deselerasi (T<sub>dec</sub>):</label>
+                <div class="input-unit-wrap">
+                  <input id="vfdDecTime" type="number" step="0.5" min="1" max="120" value="5.0" class="form-control mono">
+                  <span class="unit">detik</span>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <label for="vfdVfMode">Karakteristik Kurva V/F:</label>
+                <select id="vfdVfMode" class="form-control">
+                  <option value="LINEAR" selected>Linear V/F (Beban Konstan / Konveyor)</option>
+                  <option value="QUADRATIC">Quadratic V/F (Beban Sentrifugal / Pompa &amp; Kipas)</option>
+                  <option value="BOOST">Torque Boost (+16V Rendah / Start Berat)</option>
+                </select>
+              </div>
+
+              <div class="form-row">
+                <label for="vfdMotorPoles">Jumlah Kutub Motor (Poles):</label>
+                <select id="vfdMotorPoles" class="form-control">
+                  <option value="2">2 Pole (Sinkron 3000 RPM @ 50Hz)</option>
+                  <option value="4" selected>4 Pole (Sinkron 1500 RPM @ 50Hz)</option>
+                  <option value="6">6 Pole (Sinkron 1000 RPM @ 50Hz)</option>
+                </select>
+              </div>
+
+              <div class="form-row">
+                <label for="vfdCarrierFreq">Frekuensi Switching PWM (Carrier):</label>
+                <select id="vfdCarrierFreq" class="form-control">
+                  <option value="2">2.0 kHz (Rugi daya IGBT minimal)</option>
+                  <option value="4" selected>4.0 kHz (Standar Industri seimbang)</option>
+                  <option value="8">8.0 kHz (Senyap, suhu IGBT lebih tinggi)</option>
+                </select>
+              </div>
+
+              <div style="margin-top: 14px; display: flex; justify-content: flex-end;">
+                <button id="btnSaveVfdParams" class="btn-action-primary">
+                  <span>💾 Simpan &amp; Terapkan Parameter</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bagian 3: Analisis Teknik & Efisiensi Energi Inverter (4 Kartu Analisis) -->
+        <div class="content-card" style="margin-top: 16px;">
+          <div class="card-title-row">
+            <div>
+              <h3>3. Analisis Teknik &amp; Efisiensi Penggerak Inverter VFD</h3>
+              <p class="card-subtitle">Analisis kurva modulasi V/F dinamis, neraca daya konversi IGBT, efisiensi energi, dan hukum afinitas beban variabel</p>
+            </div>
+            <span class="badge-tag teal">Engineering Analytics</span>
+          </div>
+
+          <div class="grid-2" style="margin-top: 14px;">
+            <!-- Analisis 1: Kurva V/F Dinamis -->
+            <div class="analysis-box">
+              <div class="analysis-box-head">
+                <h4>Kurva Karakteristik V/F &amp; Titik Kerja Aktual</h4>
+                <span class="badge-tag gold">V/F Curve</span>
+              </div>
+              <p class="note-text">Menampilkan grafik hubungan tegangan terhadap frekuensi dengan titik operasi motor aktual (Operating Point) secara real-time:</p>
+              <div class="chart-container" style="height: 230px; position: relative;">
+                <canvas id="chartVfCurve"></canvas>
+              </div>
+              <div class="analysis-mini-stats">
+                <div>Rasio V/f Aktual: <b id="vf_ratio_disp" class="mono text-teal">7.64 V/Hz</b></div>
+                <div>Wilayah Kerja: <b id="vf_region_disp" class="mono text-dark">Torsi Konstan (&le; 50Hz)</b></div>
+              </div>
+            </div>
+
+            <!-- Analisis 2: Neraca Daya & Rugi-Rugi Konversi Inverter -->
+            <div class="analysis-box">
+              <div class="analysis-box-head">
+                <h4>Neraca Daya &amp; Efisiensi Konversi Inverter</h4>
+                <span class="badge-tag green">Power Balance</span>
+              </div>
+              <p class="note-text">Perbandingan daya aktif masuk dari jala-jala (PM5300) terhadap daya mekanik motor listrik keluar:</p>
+              
+              <div class="power-balance-wrap" style="margin: 14px 0;">
+                <div class="balance-metric-row">
+                  <span>Daya Masuk (P<sub>in</sub> PM5300):</span>
+                  <strong id="an_pin" class="mono text-dark">0.00 kW</strong>
+                </div>
+                <div class="balance-metric-row">
+                  <span>Daya Keluar Motor (P<sub>out</sub>):</span>
+                  <strong id="an_pout" class="mono text-teal">0.00 kW</strong>
+                </div>
+                <div class="balance-metric-row">
+                  <span>Rugi Konversi IGBT &amp; Filter (P<sub>loss</sub>):</span>
+                  <strong id="an_ploss" class="mono text-gold">0.00 kW</strong>
+                </div>
+                <div class="balance-metric-row total">
+                  <span>Efisiensi Sistem Inverter (&eta;):</span>
+                  <strong id="an_eff" class="mono text-teal" style="font-size: 18px;">0.00 %</strong>
+                </div>
+              </div>
+
+              <div class="info-note" style="margin-top: 8px;">
+                💡 <b>Kondisi IGBT:</b> Inverter beroperasi dalam batas aman efisiensi termal. Rugi konduksi &amp; penyaklaran IGBT berkisar antara 2% - 5% dari daya nominal motor.
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top: 14px;">
+            <!-- Analisis 3: Penghematan Energi Beban Variabel (Hukum Afinitas) -->
+            <div class="analysis-box">
+              <div class="analysis-box-head">
+                <h4>Analisis Penghematan Energi (Hukum Afinitas Beban Sentrifugal)</h4>
+                <span class="badge-tag teal">Affinity Law Savings</span>
+              </div>
+              <p class="note-text">Pada aplikasi pompa/fan sentrifugal, daya berbanding lurus dengan pangkat tiga kecepatan (P &prop; N<sup>3</sup>). Mengurangi frekuensi memberikan penghematan energi signifikan dibandingkan katup cekik (damper):</p>
+              
+              <div class="savings-grid">
+                <div class="savings-card">
+                  <small>Daya Terhemat (vs DOL 100%)</small>
+                  <div class="savings-val mono"><span id="an_save_kw">0.00</span> <small>kW</small></div>
+                  <span class="badge-tag green" id="an_save_pct">Hemat 0.0%</span>
+                </div>
+                <div class="savings-card">
+                  <small>Penghematan Energi Harian</small>
+                  <div class="savings-val mono"><span id="an_save_kwh">0.0</span> <small>kWh/hari</small></div>
+                  <span class="sub-text">Operasi 24 jam</span>
+                </div>
+                <div class="savings-card full">
+                  <small>Estimasi Penghematan Biaya Listrik Bulanan (Tarif PLN Rp 1.444,70/kWh)</small>
+                  <div class="savings-val mono text-teal" style="font-size: 20px;"><span id="an_save_rp">Rp 0</span> <small>/ bulan</small></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Analisis 4: Interaksi Kualitas Daya & Harmonisa Jaringan -->
+            <div class="analysis-box">
+              <div class="analysis-box-head">
+                <h4>Korelasi Harmonisa (PM5300 THD) &amp; Switching VFD</h4>
+                <span class="badge-tag gold">Harmonic Impact</span>
+              </div>
+              <p class="note-text">Penyearah 6-pulsa pada input VFD menghasilkan distorsi harmonisa ke-5 dan ke-7 pada jala-jala listrik:</p>
+              
+              <div class="harmonic-stat-row" style="margin: 12px 0;">
+                <div>
+                  <small>THD Tegangan Jala-jala (PM5300)</small>
+                  <div class="mono" style="font-size: 16px; font-weight: 700;"><span id="vfd_grid_thdv">--</span> %</div>
+                </div>
+                <div>
+                  <small>THD Arus Jala-jala (PM5300)</small>
+                  <div class="mono text-gold" style="font-size: 16px; font-weight: 700;"><span id="vfd_grid_thdi">--</span> %</div>
+                </div>
+                <div>
+                  <small>Faktor Daya Jala-jala (PF)</small>
+                  <div class="mono text-teal" style="font-size: 16px; font-weight: 700;"><span id="vfd_grid_pf">--</span></div>
+                </div>
+              </div>
+
+              <div class="info-note">
+                ℹ️ <b>Rekomendasi Power Quality:</b> Diode front-end VFD menarik arus berpulsa. Jika THD-I melebihi 15%, disarankan memasang AC Line Reactor (Choke 3%) untuk memperpanjang usia kapasitor DC bus dan melindungi transformator jala-jala.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bagian 4: Datalog Inverter & Riwayat Operasi Motor -->
+        <div class="content-card" style="margin-top: 16px;">
+          <div class="card-title-row">
+            <div>
+              <h3>4. Datalog Real-Time Operasi Inverter &amp; Motor</h3>
+              <p class="card-subtitle">Rekaman parameter operasional VFD otomatis setiap detik untuk audit energi dan pemeliharaan prediktif</p>
+            </div>
+            <div class="btn-group-actions">
+              <button id="btnVfdExportDatalog" class="btn-action-primary" title="Unduh Datalog sebagai file CSV">
+                <span>📥 Ekspor Datalog (CSV)</span>
+              </button>
+              <button id="btnVfdRefreshDatalog" class="btn-action-outline" title="Segarkan Data Tabel">
+                <span>🔄 Segarkan</span>
+              </button>
+              <button id="btnVfdClearDatalog" class="btn-action-outline" title="Bersihkan riwayat datalog">
+                <span>🗑️ Bersihkan Datalog</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="table-scroll" style="margin-top: 12px; max-height: 420px; overflow-y: auto;">
+            <table class="clean-table small">
+              <thead>
+                <tr>
+                  <th>Waktu</th>
+                  <th>Status</th>
+                  <th>Arah</th>
+                  <th>Target (Hz)</th>
+                  <th>Output (Hz)</th>
+                  <th>RPM</th>
+                  <th>Tegangan (V)</th>
+                  <th>Arus (A)</th>
+                  <th>Torsi (Nm)</th>
+                  <th>Daya Motor (kW)</th>
+                  <th>Daya Input (kW)</th>
+                  <th>Efisiensi (%)</th>
+                  <th>DC Bus (V)</th>
+                  <th>Suhu (&deg;C)</th>
+                </tr>
+              </thead>
+              <tbody id="vfdDatalogTbody">
+                <tr><td colspan="14" class="text-center">Belum ada data rekaman operasi VFD.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 5: HARMONICS & THD ==================== -->
+      <div id="tab-harmonics" class="tab-pane">
+        <div class="section-banner">
+          <h2>Kualitas Daya: THD &amp; Spektrum Harmonisa</h2>
+          <p>Total Harmonic Distortion (THD) dengan penamaan sama seperti layar meter: THD V (fasa-netral), THD U (antar fasa), dan THD I (arus), serta analisis orde harmonisa (H1 - H15).</p>
+        </div>
+
+        <div class="grid-3">
+          <!-- THD V -->
+          <div class="content-card">
+            <div class="card-title-row">
+              <h3>THD V</h3>
+              <span class="badge-tag green" id="thdvBadge">Standar &lt; 5%</span>
+            </div>
+            <div class="thd-hero-row">
+              <div class="thd-big-num mono"><span id="thd_v_avg">--</span> <small>%</small></div>
+              <div class="thd-phase-col">
+                <div><small>Van:</small> <b id="thd_va" class="mono">--%</b></div>
+                <div><small>Vbn:</small> <b id="thd_vb" class="mono">--%</b></div>
+                <div><small>Vcn:</small> <b id="thd_vc" class="mono">--%</b></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- THD U -->
+          <div class="content-card">
+            <div class="card-title-row">
+              <h3>THD U</h3>
+              <span class="badge-tag grey" id="thduBadge">Antar Fasa</span>
+            </div>
+            <div class="thd-hero-row">
+              <div class="thd-big-num mono"><span id="thd_u_avg">--</span> <small>%</small></div>
+              <div class="thd-phase-col">
+                <div><small>Vab:</small> <b id="thd_uab" class="mono">--%</b></div>
+                <div><small>Vbc:</small> <b id="thd_ubc" class="mono">--%</b></div>
+                <div><small>Vca:</small> <b id="thd_uca" class="mono">--%</b></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- THD I -->
+          <div class="content-card">
+            <div class="card-title-row">
+              <h3>THD I</h3>
+              <span class="badge-tag teal" id="thdiBadge">Beban Non-Linier</span>
+            </div>
+            <div class="thd-hero-row">
+              <div class="thd-big-num mono"><span id="thd_i_avg">--</span> <small>%</small></div>
+              <div class="thd-phase-col">
+                <div><small>Ia:</small> <b id="thd_ia" class="mono">--%</b></div>
+                <div><small>Ib:</small> <b id="thd_ib" class="mono">--%</b></div>
+                <div><small>Ic:</small> <b id="thd_ic" class="mono">--%</b></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="content-card">
+          <p class="note-text"><b>Standar IEEE 519:</b> batas aman THD V adalah &le; 5.0%; kenaikannya memicu panas berlebih pada belitan transformator dan motor listrik. <b>THD I</b> diinduksi oleh beban non-linier seperti inverter frekuensi (VFD), penyearah, dan catu daya switching (SMPS).</p>
+        </div>
+
+        <!-- Harmonics Spectrum Chart -->
+        <div class="content-card">
+          <div class="card-title-row">
+            <div>
+              <h3>Spektrum Orde Harmonisa PM5350</h3>
+              <p class="card-subtitle">Komponen harmonisa ganjil H1 hingga H15 (% dari Fundamental)</p>
+            </div>
+            <div class="toggle-pill-group">
+              <button id="btnHarmonicsV" class="btn-toggle active">Harmonisa Tegangan (V)</button>
+              <button id="btnHarmonicsI" class="btn-toggle">Harmonisa Arus (I)</button>
+            </div>
+          </div>
+          <div class="chart-container large">
+            <canvas id="chartHarmonics"></canvas>
+          </div>
+        </div>
+
+        <!-- Harmonics Table Details -->
+        <div class="content-card">
+          <div class="card-title-row">
+            <h3>Tabel Magnitudo Orde Harmonisa</h3>
+            <span class="badge-tag grey">Toleransi IEEE 519</span>
+          </div>
+          <div class="table-scroll">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th>Orde</th>
+                  <th>Frekuensi</th>
+                  <th>Komponen</th>
+                  <th>Magnitudo Tegangan (% H1)</th>
+                  <th>Magnitudo Arus (% H1)</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="harmonicsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 6: CHARTS ==================== -->
+      <div id="tab-charts" class="tab-pane">
+        <div class="section-banner">
+          <div class="banner-flex">
+            <div>
+              <h2>Tren Grafik Real-Time PM5350</h2>
+              <p>Visualisasi tren sinyal listrik resolusi tinggi yang ringan dan responsif di semua perangkat.</p>
+            </div>
+            <div class="toggle-pill-group">
+              <button class="btn-toggle chart-len-btn" data-len="30">30 Detik</button>
+              <button class="btn-toggle chart-len-btn active" data-len="60">1 Menit</button>
+              <button class="btn-toggle chart-len-btn" data-len="120">2 Menit</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="content-card">
+            <div class="card-title-row">
+              <h3>Tren Tegangan (Van, Vbn, Vcn)</h3>
+              <span class="badge-tag teal">Volt RMS</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="cLiveVolt"></canvas>
+            </div>
+          </div>
+
+          <div class="content-card">
+            <div class="card-title-row">
+              <h3>Tren Arus (Ia, Ib, Ic, In)</h3>
+              <span class="badge-tag gold">Ampere RMS</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="cLiveCurr"></canvas>
+            </div>
+          </div>
+
+          <div class="content-card">
+            <div class="card-title-row">
+              <h3>Tren Daya Persegi (P &amp; Q Total)</h3>
+              <span class="badge-tag gold">Square Chart</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="cLivePower"></canvas>
+            </div>
+          </div>
+
+          <div class="content-card">
+            <div class="card-title-row">
+              <h3>Tren Frekuensi &amp; Faktor Daya</h3>
+              <span class="badge-tag teal">Hz &amp; PF</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="cLiveFreqPf"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 7: HISTORY & EXPORT ==================== -->
+      <div id="tab-history" class="tab-pane">
+        <div class="section-banner">
+          <div class="banner-flex">
+            <div>
+              <h2>Riwayat Data &amp; Ekspor Laporan</h2>
+              <p>Tabel pembacaan data realtime dan fitur ekspor langsung ke Microsoft Excel (.xlsx) dan dokumen cetak PDF (.pdf).</p>
+            </div>
+            <div class="export-btn-group">
+              <a href="/api/export/xlsx" class="btn-export-excel" download>
+                📊 Download Excel (.xlsx)
+              </a>
+              <a href="/api/export/pdf" class="btn-export-pdf" download>
+                📑 Download PDF (.pdf)
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div class="content-card">
+          <div class="card-title-row">
+            <h3>Tabel Pembacaan Terakhir</h3>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <span class="badge-tag grey" id="sampleCountTag">Total sampel: 0</span>
+              <button id="btnClearHistory" class="btn-action-outline" type="button"
+                      title="Hapus semua riwayat, statistik sesi, dan energi">🗑️ Hapus Riwayat</button>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th>Waktu</th>
+                  <th>Ia (A)</th>
+                  <th>Ib (A)</th>
+                  <th>Ic (A)</th>
+                  <th>In (A)</th>
+                  <th>Van (V)</th>
+                  <th>Vbn (V)</th>
+                  <th>Vcn (V)</th>
+                  <th>Vab (V)</th>
+                  <th>P Total (kW)</th>
+                  <th>Q Total (kVAR)</th>
+                  <th>PF</th>
+                  <th>THD V</th>
+                  <th>Unb V (%)</th>
+                  <th>Unb I (%)</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="tableHistoryBody">
+                <tr><td colspan="16" class="text-center">Menunggu data pembacaan pertama...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Event Logs -->
+        <div class="content-card">
+          <div class="card-title-row">
+            <h3>Catatan Kejadian Sistem (Event Logs)</h3>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <span class="badge-tag grey">Diagnostik</span>
+              <a href="/api/events/export" class="btn-action-outline" download
+                 title="Unduh seluruh catatan kejadian (.csv, buka di Excel)"
+                 style="text-decoration:none;display:inline-flex;align-items:center;gap:6px">⬇️ Unduh Log (.csv)</a>
+              <a href="/api/events/export?fmt=txt" class="btn-action-outline" download
+                 title="Unduh seluruh catatan kejadian (.txt)"
+                 style="text-decoration:none;display:inline-flex;align-items:center;gap:6px">⬇️ .txt</a>
+              <button id="btnClearEvents" class="btn-action-outline" type="button"
+                      title="Hapus catatan kejadian">🗑️ Hapus Log</button>
+            </div>
+          </div>
+          <ul class="event-list" id="eventLogList">
+            <li>Menunggu inisialisasi koneksi...</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 8: ESP32 GUIDE ==================== -->
+      <div id="tab-esp32" class="tab-pane">
+        <div class="section-banner">
+          <h2>Panduan Komunikasi ESP32 &amp; Ethernet (W5500)</h2>
+          <p>Dashboard mengambil data JSON dari ESP32 lewat kabel LAN langsung (HTTP), tanpa kabel serial.</p>
+        </div>
+
+        <div class="grid-2">
+          <div class="content-card">
+            <div class="card-title-row">
+              <h3>1. Pengaturan Jaringan</h3>
+              <span class="badge-tag green">LAN Langsung</span>
+            </div>
+            <div class="guide-text">
+              <ul class="clean-list">
+                <li><b>IP ESP32:</b> 192.168.10.2 (subnet 255.255.255.0).</li>
+                <li><b>IP Laptop:</b> atur manual di adapter Ethernet: 192.168.10.1, subnet 255.255.255.0, gateway dikosongkan.</li>
+                <li><b>Tes:</b> <code>ping 192.168.10.2</code>, lalu buka <code>http://192.168.10.2/data</code>.</li>
+                <li><b>Hubungkan:</b> klik <b>⭐ IP Default</b>, atau isi IP lalu klik <b>Hubungkan</b>.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="content-card">
+            <div class="card-title-row">
+              <h3>2. Skema Wiring ESP32</h3>
+              <span class="badge-tag teal">Hardware Setup</span>
+            </div>
+            <div class="table-scroll">
+              <table class="clean-table small">
+                <thead>
+                  <tr><th>Modul</th><th>Pin</th><th>ESP32</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>W5500</td><td>SCK / MISO / MOSI</td><td>GPIO 18 / 19 / 23</td></tr>
+                  <tr><td>W5500</td><td>CS / RST</td><td>GPIO 5 / 4</td></tr>
+                  <tr><td>MAX485</td><td>RO / DI</td><td>GPIO 16 / 17</td></tr>
+                  <tr><td>MAX485</td><td>DE &amp; RE (modul manual)</td><td>GPIO 25</td></tr>
+                  <tr><td>MAX485</td><td>A (+) / B (-)</td><td>PM5350 (+) / (-)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- JSON Format -->
+        <div class="content-card">
+          <div class="card-title-row">
+            <h3>3. Format JSON dari ESP32 (/data)</h3>
+            <span class="badge-tag gold">HTTP JSON</span>
+          </div>
+          <div class="guide-text">
+            <p>ESP32 membaca register Modbus PM5350 lalu menyajikannya sebagai JSON di <code>http://192.168.10.2/data</code>. Backend Flask mengambilnya tiap 0.5 detik:</p>
+            <pre class="code-snippet"><code>{
+  "ia": 5.6, "ib": 0.0, "ic": 0.0, "in_curr": 5.6, "i_avg": 1.87,
+  "i_unb_a": 0.0, "i_unb_b": 0.0, "i_unb_c": 0.0, "i_unb": 0.0,
+  "van": 229.0, "vbn": 0.0, "vcn": 0.0, "v_ln_avg": 76.3,
+  "v_unb_ll": 0.0, "v_unb_ln": 0.0,
+  "p_total": 1.20, "q_total": 0.43, "freq": 50.01,
+  "thd_ia": 5.4, "thd_van": 2.1, "thd_uab": 0.68,
+  "ea_del": 145200000, "ea_rec": 101450, "ea_sum": 145301450, "ea_dif": 145098550,
+  "ok": 1, "e_cur": 0, "e_pq": 0, "e_freq": 0, "e_thd": 0, "e_en": 0,
+  "req": 120, "fail": 0, "link": "ON"
+}</code></pre>
+            <p class="note-text"><i>Nilai <code>null</code> berarti pembacaan Modbus gagal. Jika <code>"ok":0</code>, dashboard tidak menyimpan sampel tersebut. Unbalance diambil dari meter (<code>i_unb*</code>, <code>v_unb_*</code>); jika tidak dikirim, backend menghitungnya sendiri. Parameter turunan (V-LL, S, PF) juga dihitung backend bila tidak dikirim. Penamaan THD mengikuti layar meter: <b>THD V</b> (<code>thd_van/vbn/vcn</code>), <b>THD U</b> (<code>thd_uab/ubc/uca</code>), dan <b>THD I</b> (<code>thd_ia/ib/ic</code>). THD hanya tersedia jika firmware ESP32 memakai <code>READ_THD 1</code> dengan alamat register yang benar (isi <code>ADDR_THD_*</code> dari hasil scan); jika tidak, tampil &quot;--&quot;. Kode <code>e_thd = 2</code> berarti alamat register THD tidak dikenal meter. Rata-rata THD hanya dihitung bila ketiga fasa terbaca. Harmonisa individual (<code>harmonics_v / harmonics_i</code>, 8 nilai H1, H3, ... H15) belum dikirim firmware dan tampil &quot;--&quot;. Akumulasi energi meter dikirim sebagai 12 bilangan bulat dalam satuan mentah: <code>ea_*</code> (Wh), <code>er_*</code> (VARh), dan <code>es_*</code> (VAh), dengan akhiran <code>del</code> (Delivered), <code>rec</code> (Received), <code>sum</code> (D+R), dan <code>dif</code> (D&minus;R). Dibaca dengan <code>READ_ENERGY 1</code>; kode <code>e_en = 2</code> berarti alamat register energi tidak dikenal meter.</i></p>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- Scripts -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}?v={{ asset_v('js/app.js') }}"></script>
+</body>
+</html>
